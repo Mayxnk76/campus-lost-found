@@ -3,6 +3,22 @@ const mongoose = require('mongoose');
 const Report = require('../models/Report');
 
 const router = express.Router();
+const crypto = require('crypto');
+
+const memoryReports = [];
+
+const storageReady = () => mongoose.connection.readyState === 1;
+
+const memoryReport = (body) => ({
+  _id: crypto.randomBytes(12).toString('hex'),
+  itemName: body.itemName.trim(),
+  description: body.description.trim(),
+  location: body.location.trim(),
+  date: body.date,
+  reportType: body.reportType,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
 
 // 1. ADD REPORT - POST /api/reports
 router.post('/', async (req, res) => {
@@ -29,6 +45,16 @@ router.post('/', async (req, res) => {
     if (reportType !== 'Lost' && reportType !== 'Found') {
       return res.status(400).json({
         message: 'Report type must be either Lost or Found.',
+      });
+    }
+
+    if (!storageReady()) {
+      const report = memoryReport(req.body);
+      memoryReports.unshift(report);
+      return res.status(201).json({
+        message: 'Report submitted successfully!',
+        report,
+        storage: 'temporary',
       });
     }
 
@@ -67,6 +93,10 @@ router.post('/', async (req, res) => {
 // 2. GET ALL REPORTS - GET /api/reports
 router.get('/', async (req, res) => {
   try {
+    if (!storageReady()) {
+      return res.status(200).json(memoryReports);
+    }
+
     // Get all reports from MongoDB, newest first
     const reports = await Report.find().sort({ createdAt: -1 });
     res.status(200).json(reports);
@@ -82,6 +112,21 @@ router.get('/', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const reportId = req.params.id;
+
+    if (!storageReady()) {
+      const index = memoryReports.findIndex((report) => report._id === reportId);
+      if (index === -1) {
+        return res.status(404).json({
+          message: 'Report not found.',
+        });
+      }
+
+      memoryReports.splice(index, 1);
+      return res.status(200).json({
+        message: 'Report deleted successfully!',
+        deletedId: reportId,
+      });
+    }
 
     // Check if the ID is a valid MongoDB ObjectId
     if (!mongoose.Types.ObjectId.isValid(reportId)) {
