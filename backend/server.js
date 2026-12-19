@@ -11,6 +11,7 @@ const reportRoutes = require('./routes/reportRoutes');
 const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
+let mongooseConnectionError = null;
 
 // Middleware
 app.use(cors()); // Allow requests from the React frontend
@@ -25,6 +26,13 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
     mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    mongoError: mongooseConnectionError
+      ? {
+          name: mongooseConnectionError.name,
+          code: mongooseConnectionError.code,
+          message: mongooseConnectionError.message,
+        }
+      : null,
   });
 });
 
@@ -52,6 +60,11 @@ if (!MONGO_URI) {
       console.log('Connected to MongoDB successfully!');
     })
     .catch((error) => {
-      console.error('MongoDB connection error:', error.message);
+      mongooseConnectionError = error;
+      console.error('MongoDB connection error:', {
+        name: error.name,
+        code: error.code,
+        message: error.message,
+      });
     });
 }
