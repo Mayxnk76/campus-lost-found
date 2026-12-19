@@ -20,4 +20,4 @@ services:
     staticPublishPath: build
     envVars:
       - key: REACT_APP_API_URL
-        sync: false
+        value: https://campus-lost-found-api-t0em.onrender.com/api/reports
