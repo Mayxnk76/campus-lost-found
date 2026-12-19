@@ -21,6 +21,13 @@ app.get('/', (req, res) => {
   res.json({ message: 'Campus Lost & Found API is running!' });
 });
 
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+  });
+});
+
 // API routes for reports
 app.use('/api/reports', reportRoutes);
 
@@ -30,20 +37,21 @@ app.use((req, res) => {
 });
 
 // Connect to MongoDB and then start the server
-if (!MONGO_URI) {
-  console.error('Error: MONGO_URI is missing in your .env file.');
-  process.exit(1);
-}
+app.listen(PORT, () => {
+  console.log(`Server is running on http://localhost:${PORT}`);
+});
 
-mongoose
-  .connect(MONGO_URI)
-  .then(() => {
-    console.log('Connected to MongoDB successfully!');
-    app.listen(PORT, () => {
-      console.log(`Server is running on http://localhost:${PORT}`);
+if (!MONGO_URI) {
+  console.error('Error: MONGO_URI is missing in your environment.');
+} else {
+  mongoose
+    .connect(MONGO_URI, {
+      serverSelectionTimeoutMS: 30000,
+    })
+    .then(() => {
+      console.log('Connected to MongoDB successfully!');
+    })
+    .catch((error) => {
+      console.error('MongoDB connection error:', error.message);
     });
-  })
-  .catch((error) => {
-    console.error('MongoDB connection error:', error.message);
-    process.exit(1);
-  });
+}
